@@ -2,20 +2,22 @@
 // Route: POST /api/lead
 //
 // 1. Validates the request.
-// 2. Saves the lead in the LEADS KV namespace (key: lead:<id>).
-// 3. Emails Joseph through Cloudflare Email Service when CF_EMAIL_TOKEN is set.
+// 2. Saves the lead in Supabase table public.mobetta_site_leads
+//    (project iiefwegbnvqcerkzciin, the Kindred project).
+// 3. Sends Joseph an alert email through Resend when RESEND_API_KEY is set.
 //
-// Cloudflare Pages bindings and secrets (Settings -> Bindings / Variables and Secrets):
-//   LEADS            KV namespace binding (stores the requests for /admin)
-//   ADMIN_PASSCODE   secret passcode for /admin
-//   CF_EMAIL_TOKEN   optional secret API token with "Email Sending: Edit" (turns on email alerts)
-//   CF_ACCOUNT_ID    optional Cloudflare account id (defaults to the joemobetta.com account)
-//   LEAD_FROM_EMAIL  optional sender on the onboarded Email Service domain (default leads@joemobetta.com)
-//   LEAD_TO_EMAIL    optional verified destination address (default joseph@joemobetta.com)
+// Cloudflare Pages variables and secrets (Settings -> Variables and Secrets -> Production):
+//   SUPABASE_SERVICE_ROLE_KEY  secret: service role key of Supabase project iiefwegbnvqcerkzciin
+//   SUPABASE_URL               optional: defaults to https://iiefwegbnvqcerkzciin.supabase.co
+//   RESEND_API_KEY             secret: Resend API key for the verified joemobetta.com domain
+//   LEAD_FROM_EMAIL            optional: defaults to "Mobetta Sites <leads@joemobetta.com>"
+//   LEAD_TO_EMAIL              optional: defaults to joseph@joemobetta.com
+//   ADMIN_PASSCODE             secret: used by /api/admin (already set)
 
-const DEFAULT_ACCOUNT_ID = "7f1a9995c01f690e0a9b6cc285ee0418";
-const DEFAULT_FROM_EMAIL = "leads@joemobetta.com";
+const DEFAULT_SUPABASE_URL = "https://iiefwegbnvqcerkzciin.supabase.co";
+const DEFAULT_FROM_EMAIL = "Mobetta Sites <leads@joemobetta.com>";
 const DEFAULT_TO_EMAIL = "joseph@joemobetta.com";
+const TABLE = "mobetta_site_leads";
 const MAX_BODY_BYTES = 64 * 1024;
 
 function json(data, status = 200) {
@@ -83,64 +85,82 @@ function buildEmailText(lead) {
   ].join("\n");
 }
 
-function emailAccepted(data) {
-  if (!data || data.success !== true) return false;
-  const result = data.result || {};
-  const accepted = [].concat(result.delivered || [], result.queued || []);
-  return accepted.length > 0;
+function supabaseConfig(env) {
+  const url = String((env && env.SUPABASE_URL) || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, "");
+  const key = String((env && (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY)) || "").trim();
+  return { url, key };
 }
 
-async function notifyJoseph(env, lead) {
-  const cfToken = String((env && env.CF_EMAIL_TOKEN) || "").trim();
-  if (!cfToken) return "not_configured";
+async function saveLead(env, lead) {
+  const { url, key } = supabaseConfig(env);
+  if (!key) return { saved: false, id: null, reason: "not_configured" };
 
-  const accountId = String((env && env.CF_ACCOUNT_ID) || DEFAULT_ACCOUNT_ID).trim();
+  try {
+    const res = await fetch(url + "/rest/v1/" + TABLE, {
+      method: "POST",
+      headers: {
+        apikey: key,
+        Authorization: "Bearer " + key,
+        "Content-Type": "application/json",
+        Prefer: "return=representation"
+      },
+      body: JSON.stringify({
+        business: lead.business,
+        city: lead.city,
+        phone: lead.phone,
+        email: lead.email,
+        services: lead.services,
+        current_site: lead.currentSite,
+        message: lead.what,
+        status: "new"
+      }),
+      signal: AbortSignal.timeout(8000)
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      console.error("Mobetta Sites lead save failed", res.status, data && data.message ? String(data.message).slice(0, 200) : "");
+      return { saved: false, id: null, reason: "http_" + res.status };
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || !row.id) return { saved: false, id: null, reason: "no_row" };
+    return { saved: true, id: row.id, createdAt: row.created_at || lead.createdAt };
+  } catch (err) {
+    console.error("Mobetta Sites lead save error", err && err.message);
+    return { saved: false, id: null, reason: "network" };
+  }
+}
+
+async function sendAlert(env, lead) {
+  const key = String((env && env.RESEND_API_KEY) || "").trim();
+  if (!key) return "not_configured";
+
   const to = String((env && env.LEAD_TO_EMAIL) || DEFAULT_TO_EMAIL).trim();
   const from = String((env && env.LEAD_FROM_EMAIL) || DEFAULT_FROM_EMAIL).trim();
 
   try {
-    const res = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/email/sending/send`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${cfToken}`
-        },
-        body: JSON.stringify({
-          from: { address: from, name: "Mobetta Sites requests" },
-          to,
-          reply_to: lead.email,
-          subject: oneLine("Free preview request: " + lead.business + " — " + lead.city, 180),
-          text: buildEmailText(lead)
-        }),
-        signal: AbortSignal.timeout(8000)
-      }
-    );
-    let data = null;
-    try {
-      data = await res.json();
-    } catch (_) {
-      data = null;
-    }
-    if (res.ok && emailAccepted(data)) return "sent";
-    console.error("Mobetta Sites email notification failed", lead.id, res.status);
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + key,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        reply_to: lead.email,
+        subject: oneLine("Free preview request: " + lead.business + " — " + lead.city, 180),
+        text: buildEmailText(lead)
+      }),
+      signal: AbortSignal.timeout(8000)
+    });
+    const data = await res.json().catch(() => null);
+    const sentId = data && (data.id || (data.data && data.data.id));
+    if (res.ok && sentId) return "sent";
+    console.error("Mobetta Sites alert email failed", res.status, data && data.message ? String(data.message).slice(0, 200) : "");
   } catch (err) {
-    console.error("Mobetta Sites email notification error", lead.id, err && err.message);
+    console.error("Mobetta Sites alert email error", err && err.message);
   }
   return "failed";
-}
-
-async function saveLead(env, lead) {
-  const kv = env && env.LEADS;
-  if (!kv || typeof kv.put !== "function") return false;
-  try {
-    await kv.put(`lead:${lead.id}`, JSON.stringify(lead));
-    return true;
-  } catch (err) {
-    console.error("Mobetta Sites lead save failed", err && err.message);
-    return false;
-  }
 }
 
 export async function onRequestPost(context) {
@@ -188,9 +208,8 @@ export async function onRequestPost(context) {
     if (services.length > 1000) return badRequest("Services are too long (1000 characters max).", "services");
 
     const now = new Date();
-    const id = now.getTime().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
     const lead = {
-      id,
+      id: null,
       business,
       what,
       city,
@@ -198,16 +217,24 @@ export async function onRequestPost(context) {
       email,
       services: services || "",
       currentSite: currentSite || "",
-      done: false,
       createdAt: now.toISOString()
     };
 
-    const saved = await saveLead(env, lead);
-    const emailStatus = await notifyJoseph(env, lead);
+    const saveResult = await saveLead(env, lead);
+    if (saveResult.saved) lead.id = saveResult.id;
 
-    // Email always tries; the lead is saved when LEADS is bound. The visitor
-    // also gets a ready-to-send email draft in their own mail app.
-    return json({ ok: true, id, saved, email: emailStatus });
+    // The alert email still tries if the database save failed, so Joseph hears
+    // about the lead. The visitor also gets a ready-to-send email draft.
+    const emailStatus = await sendAlert(env, lead);
+
+    if (!saveResult.saved) {
+      return json(
+        { ok: false, error: "We could not save your request online. Please email or call Joseph.", saved: false, email: emailStatus },
+        502
+      );
+    }
+
+    return json({ ok: true, id: saveResult.id, saved: true, email: emailStatus });
   } catch (err) {
     console.error("Mobetta Sites lead endpoint error", err && err.stack ? err.stack : err);
     return json({ ok: false, error: "We could not save your request. Please email or call Joseph." }, 500);
