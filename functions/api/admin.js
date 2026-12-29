@@ -1,9 +1,17 @@
 // Mobetta Sites — admin endpoint (Cloudflare Pages Function).
 // Route: POST /api/admin   Body: { passcode, action: "list" | "update" | "delete", id?, done? }
 //
-// Needs two Cloudflare Pages settings:
-//   ADMIN_PASSCODE   secret (the passcode Joseph types on /admin)
-//   LEADS            KV namespace binding (same namespace used by /api/lead)
+// Reads and writes Supabase table public.mobetta_site_leads in project
+// iiefwegbnvqcerkzciin (the Kindred project) with the service role key.
+//
+// Needs these Cloudflare Pages settings (Production):
+//   ADMIN_PASSCODE             secret (the passcode Joseph types on /admin)
+//   SUPABASE_SERVICE_ROLE_KEY  secret (service role key of project iiefwegbnvqcerkzciin)
+//   SUPABASE_URL               optional: defaults to https://iiefwegbnvqcerkzciin.supabase.co
+
+const DEFAULT_SUPABASE_URL = "https://iiefwegbnvqcerkzciin.supabase.co";
+const TABLE = "mobetta_site_leads";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -24,6 +32,50 @@ async function safeEqual(a, b) {
   let diff = 0;
   for (let i = 0; i < ha.length; i += 1) diff |= ha[i] ^ hb[i];
   return diff === 0;
+}
+
+function supabaseConfig(env) {
+  const url = String((env && env.SUPABASE_URL) || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, "");
+  const key = String((env && (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY)) || "").trim();
+  return { url, key };
+}
+
+async function supabaseRequest(env, path, options) {
+  const { url, key } = supabaseConfig(env);
+  const res = await fetch(url + "/rest/v1/" + TABLE + path, Object.assign({
+    headers: {
+      apikey: key,
+      Authorization: "Bearer " + key,
+      "Content-Type": "application/json"
+    },
+    signal: AbortSignal.timeout(8000)
+  }, options || {}));
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch (_) {
+    data = null;
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+function rowToLead(row) {
+  const status = String((row && row.status) || "new").toLowerCase();
+  return {
+    id: row.id,
+    name: row.name || "",
+    business: row.business || "",
+    what: row.message || "",
+    city: row.city || "",
+    phone: row.phone || "",
+    email: row.email || "",
+    services: row.services || "",
+    currentSite: row.current_site || "",
+    status,
+    done: status !== "new",
+    createdAt: row.created_at || ""
+  };
 }
 
 export async function onRequestPost(context) {
@@ -47,45 +99,70 @@ export async function onRequestPost(context) {
       return json({ ok: false, error: "Wrong passcode." }, 401);
     }
 
-    const kv = env && env.LEADS;
-    if (!kv || typeof kv.list !== "function") {
-      return json({ ok: false, error: "The LEADS KV binding is not set on this deployment." }, 503);
+    const { key } = supabaseConfig(env);
+    if (!key) {
+      return json({ ok: false, error: "SUPABASE_SERVICE_ROLE_KEY is not set on this deployment." }, 503);
     }
 
     const action = String(body.action || "list");
 
     if (action === "list") {
-      const keys = [];
-      let cursor;
-      for (let page = 0; page < 20; page += 1) {
-        const out = await kv.list({ prefix: "lead:", cursor, limit: 1000 });
-        (out.keys || []).forEach((item) => keys.push(item.name));
-        if (out.list_complete !== false || !out.cursor) break;
-        cursor = out.cursor;
+      const out = await supabaseRequest(
+        env,
+        "?select=id,name,business,city,phone,email,services,current_site,message,status,created_at&order=created_at.desc&limit=1000",
+        { method: "GET" }
+      );
+      if (!out.ok || !Array.isArray(out.data)) {
+        console.error("Mobetta Sites admin list failed", out.status);
+        return json({ ok: false, error: "Could not load requests from Supabase." }, 502);
       }
-      const rows = await Promise.all(keys.map((key) => kv.get(key, "json")));
-      const leads = rows
-        .filter((row) => row && typeof row === "object" && row.id)
-        .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-      return json({ ok: true, leads });
+      return json({ ok: true, leads: out.data.map(rowToLead) });
     }
 
     const id = String(body.id || "").trim();
-    if (!/^[a-z0-9-]{4,64}$/i.test(id)) return json({ ok: false, error: "Invalid id." }, 400);
-    const key = "lead:" + id;
+    if (!UUID_RE.test(id)) return json({ ok: false, error: "Invalid id." }, 400);
+    const filter = "?id=eq." + encodeURIComponent(id);
 
     if (action === "update") {
-      const lead = await kv.get(key, "json");
-      if (!lead) return json({ ok: false, error: "Request not found." }, 404);
-      lead.done = Boolean(body.done);
-      await kv.put(key, JSON.stringify(lead));
+      const status = body.done ? "done" : "new";
+      const cfg = supabaseConfig(env);
+      const out = await supabaseRequest(env, filter, {
+        method: "PATCH",
+        headers: {
+          apikey: cfg.key,
+          Authorization: "Bearer " + cfg.key,
+          "Content-Type": "application/json",
+          Prefer: "return=representation"
+        },
+        body: JSON.stringify({ status })
+      });
+      if (!out.ok) {
+        console.error("Mobetta Sites admin update failed", out.status);
+        return json({ ok: false, error: "Could not update the request." }, 502);
+      }
+      if (!Array.isArray(out.data) || out.data.length === 0) {
+        return json({ ok: false, error: "Request not found." }, 404);
+      }
       return json({ ok: true });
     }
 
     if (action === "delete") {
-      const lead = await kv.get(key, "json");
-      if (!lead) return json({ ok: false, error: "Request not found." }, 404);
-      await kv.delete(key);
+      const cfg = supabaseConfig(env);
+      const out = await supabaseRequest(env, filter, {
+        method: "DELETE",
+        headers: {
+          apikey: cfg.key,
+          Authorization: "Bearer " + cfg.key,
+          Prefer: "return=representation"
+        }
+      });
+      if (!out.ok) {
+        console.error("Mobetta Sites admin delete failed", out.status);
+        return json({ ok: false, error: "Could not delete the request." }, 502);
+      }
+      if (!Array.isArray(out.data) || out.data.length === 0) {
+        return json({ ok: false, error: "Request not found." }, 404);
+      }
       return json({ ok: true });
     }
 
