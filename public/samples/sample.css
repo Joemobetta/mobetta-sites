@@ -1,0 +1,96 @@
+/* Sample site pages for Mobetta Sites. Each sample is a made-up business shown
+   as an example of what a $500 website includes. */
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+img, svg { display: block; max-width: 100%; }
+a { color: inherit; }
+h1, h2, h3 { margin: 0 0 0.5em; line-height: 1.05; letter-spacing: -0.04em; font-weight: 850; }
+p { margin: 0 0 1em; }
+.wrap { width: 100%; max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+
+.sample-bar {
+  background: #c7f85a;
+  color: #07120b;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-align: center;
+  padding: 8px 14px;
+}
+.sample-bar a { color: #07120b; }
+
+/* Dark water sample theme */
+body.theme-dark { background: #071019; color: #eaf4ff; }
+.theme-dark .hero { background: radial-gradient(ellipse 70% 70% at 80% 0%, rgba(155, 216, 255, 0.22), transparent 65%), linear-gradient(180deg, #0c1c2b, #071019); }
+.theme-dark .accent { color: #9bd8ff; }
+.theme-dark .btn-main { background: #9bd8ff; color: #06121d; }
+.theme-dark .btn-alt { border-color: rgba(234, 244, 255, 0.4); color: #eaf4ff; }
+.theme-dark .card { background: #0e2030; border-color: rgba(155, 216, 255, 0.18); }
+.theme-dark .band { background: #0b1826; border-top: 1px solid rgba(155, 216, 255, 0.14); border-bottom: 1px solid rgba(155, 216, 255, 0.14); }
+.theme-dark footer { background: #050c13; color: #93a8bb; }
+
+/* Forest tree sample theme */
+body.theme-forest { background: #f4f7ee; color: #15241b; }
+.theme-forest .hero { background: radial-gradient(ellipse 70% 70% at 80% 0%, rgba(60, 122, 87, 0.25), transparent 65%), linear-gradient(180deg, #12382a, #1c523c); color: #f7fbf2; }
+.theme-forest .accent { color: #c7f85a; }
+.theme-forest .btn-main { background: #c7f85a; color: #07120b; }
+.theme-forest .btn-alt { border-color: rgba(247, 251, 242, 0.5); color: #f7fbf2; }
+.theme-forest .card { background: #ffffff; border-color: #d9e3d0; }
+.theme-forest .band { background: #e8efe0; border-top: 1px solid #d9e3d0; border-bottom: 1px solid #d9e3d0; }
+.theme-forest footer { background: #0c261c; color: #b9cdbf; }
+
+header.nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 850; font-size: 1.1rem; text-decoration: none; letter-spacing: -0.03em; }
+.logo-mark { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-size: 0.95rem; font-weight: 900; background: #c7f85a; color: #07120b; }
+.theme-dark .logo-mark { background: #9bd8ff; color: #06121d; }
+.nav-phone { font-weight: 800; text-decoration: none; font-size: 0.98rem; white-space: nowrap; }
+.nav-phone:hover { text-decoration: underline; }
+
+.hero { padding: 56px 0 64px; }
+.hero h1 { font-size: clamp(2.1rem, 6vw, 3.6rem); max-width: 15ch; }
+.hero p { font-size: 1.1rem; max-width: 52ch; opacity: 0.9; }
+.eyebrow { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 14px; color: #c7f85a; }
+.theme-dark .eyebrow { color: #9bd8ff; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 12px 22px; border-radius: 999px; font-weight: 800; text-decoration: none; font-size: 1rem; border: 1px solid transparent; }
+.btn-alt { background: transparent; }
+
+section { padding: 56px 0; }
+section h2 { font-size: clamp(1.6rem, 3.6vw, 2.3rem); }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 26px; }
+.card { padding: 22px; border: 1px solid #d9e3d0; border-radius: 18px; }
+.card h3 { font-size: 1.12rem; margin-bottom: 6px; }
+.card p { margin: 0; font-size: 0.95rem; opacity: 0.85; }
+.card .num { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; margin-bottom: 12px; font-family: ui-monospace, monospace; font-weight: 800; font-size: 0.8rem; background: rgba(60, 122, 87, 0.14); color: #1c523c; }
+.theme-dark .card .num { background: rgba(155, 216, 255, 0.14); color: #9bd8ff; }
+
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; }
+.split ul { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.split li { display: flex; gap: 10px; align-items: flex-start; font-weight: 600; }
+.split li::before { content: "✓"; font-weight: 900; color: #3c7a57; }
+.theme-dark .split li::before { color: #9bd8ff; }
+
+.quote-box { padding: 26px; border-radius: 20px; background: rgba(60, 122, 87, 0.1); }
+.theme-dark .quote-box { background: rgba(155, 216, 255, 0.08); }
+.quote-box p { font-size: 1.08rem; margin-bottom: 0.6rem; }
+.quote-box cite { font-style: normal; font-weight: 700; font-size: 0.9rem; opacity: 0.75; }
+
+.cta { text-align: center; }
+.cta h2 { max-width: 20ch; margin-inline: auto; }
+.cta p { max-width: 48ch; margin-inline: auto; opacity: 0.88; }
+.cta .btn-row { justify-content: center; }
+
+footer { padding: 30px 0; font-size: 0.9rem; }
+footer a { font-weight: 700; }
+.sample-note { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 0.72rem; letter-spacing: 0.04em; opacity: 0.75; margin-top: 10px; }
+
+@media (max-width: 820px) {
+  .grid { grid-template-columns: 1fr; }
+  .split { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
