@@ -1,0 +1,11 @@
+{
+  "name": "mobetta-sites",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mobetta Sites — $500 flat websites for small businesses, by Joegetta Mobetta LLC.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  }
+}
