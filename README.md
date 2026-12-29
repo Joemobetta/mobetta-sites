@@ -25,9 +25,12 @@ public/
   samples/tree-service.html       Sample site 2 (made-up business, clearly labelled)
   samples/sample.css
 functions/api/
-  lead.js               Cloudflare Pages Function: POST /api/lead (Mobetta Sites only)
-  admin.js              Cloudflare Pages Function: POST /api/admin
-server.mjs              Local preview server (plain Node) with the same API shapes
+  lead.js               Cloudflare Pages Function: POST /api/lead (Mobetta Sites only).
+                        Saves to Supabase public.mobetta_site_leads, emails Joseph via Resend.
+  admin.js              Cloudflare Pages Function: POST /api/admin (list, mark done, delete)
+supabase/migrations/
+  20261229_mobetta_site_leads.sql   Creates public.mobetta_site_leads with RLS on
+server.mjs              Local preview server (plain Node); saves local leads to .data/leads.json
 ```
 
 ## Local preview
@@ -37,12 +40,12 @@ node server.mjs
 # http://localhost:3003  ·  /admin  ·  local passcode: mobetta-preview
 ```
 
-Set `ADMIN_PASSCODE` to change the local passcode. Local leads are saved to `.data/leads.json` (gitignored).
+Set `ADMIN_PASSCODE` to change the local passcode. Local leads are saved to `.data/leads.json` (gitignored). The local preview server does not use Supabase or Resend; production does.
 
 ## Lead delivery
 
 1. The form on the home page validates in the browser and sends JSON to **`POST /api/lead`** on this site (not joemobetta.com's `/api/lead`, which only takes lawn-care estimate leads).
-2. `functions/api/lead.js` validates the request, rejects bots with a hidden field + speed trap, saves the lead in the **`LEADS`** KV namespace under `lead:<id>`, and emails Joseph through Cloudflare Email Service when `CF_EMAIL_TOKEN` is set.
+2. `functions/api/lead.js` validates the request, rejects bots with a hidden field + speed trap, saves the lead in Supabase table **`public.mobetta_site_leads`** (project `iiefwegbnvqcerkzciin`, the Kindred project) with the service role key, and emails Joseph through Resend when `RESEND_API_KEY` is set.
 3. After the save succeeds, the page opens a **pre-filled email to joseph@joemobetta.com** with the business name, what they do, city, phone, email, services, and current website. If `mailto:` does not open, the success panel keeps a button to open it again and the call/text link.
 4. If the save fails, the form stays filled in and shows a ready-to-send email link plus the phone number, so no lead is lost.
 
@@ -50,25 +53,34 @@ The visitor never has to upload a logo or photos. The form tells them those come
 
 ## Admin
 
-`/admin` asks for `ADMIN_PASSCODE` and then lists requests newest first, with Call / Email buttons, Mark done, and Delete. It talks to `POST /api/admin` with `{ passcode, action }`. The page is `noindex, nofollow` (meta tag + `_headers`) and blocked in `robots.txt`.
+`/admin` asks for `ADMIN_PASSCODE` and then lists requests from `public.mobetta_site_leads` newest first, with Call / Email buttons, Mark done, and Delete. It talks to `POST /api/admin` with `{ passcode, action }`. Mark done sets `status = 'done'`; Reopen sets `status = 'new'`. The page is `noindex, nofollow` (meta tag + `_headers`) and blocked in `robots.txt`.
 
 ## Live deployment (Cloudflare Pages, production only)
 
 - Live URL: **https://mobetta-sites.pages.dev/**
 - GitHub repo: `Joemobetta/mobetta-sites` (branch `main`), connected to the Cloudflare Pages project `mobetta-sites`. Framework preset: **None**. Build command: empty. Build output directory: `public`. Preview deployments are off; only production builds run.
-- KV namespace `mobetta-sites-leads` is bound as **`LEADS`** in Production.
-- **`ADMIN_PASSCODE`** is set as a Secret in Production (read it in Cloudflare → Workers & Pages → `mobetta-sites` → Settings → Variables and Secrets).
-- `CF_EMAIL_TOKEN` is not set yet, so email alerts are off. Leads still save to KV, show in `/admin`, and the visitor gets the pre-filled email draft. To turn on email alerts, add `CF_EMAIL_TOKEN` (see below).
+- Leads are stored in Supabase project `iiefwegbnvqcerkzciin` (the Kindred project), table **`public.mobetta_site_leads`**. The table SQL is in `supabase/migrations/20261229_mobetta_site_leads.sql`. RLS is on and there are no public policies; only the Pages Function writes with the service role key.
+- Alert emails go through Resend (`https://api.resend.com/emails`) from the verified `joemobetta.com` domain.
+- `ADMIN_PASSCODE` is already set as a Secret in Production.
+
+Required in Cloudflare → Workers & Pages → `mobetta-sites` → Settings → Variables and Secrets → Production:
+
+- `SUPABASE_SERVICE_ROLE_KEY` (Secret): service role key from Supabase project `iiefwegbnvqcerkzciin`.
+- `RESEND_API_KEY` (Secret): Resend API key for the verified `joemobetta.com` domain (the same key Kindred uses).
+- `SUPABASE_URL` (optional): defaults to `https://iiefwegbnvqcerkzciin.supabase.co`.
+- `LEAD_FROM_EMAIL` (optional): defaults to `Mobetta Sites <leads@joemobetta.com>`.
+- `LEAD_TO_EMAIL` (optional): defaults to `joseph@joemobetta.com`.
+
+Then redeploy (Deployments → retry the latest production deployment). To test, submit the form on the home page; the lead should show in `/admin` and the alert email should arrive at `joseph@joemobetta.com`. The reply from `POST /api/lead` should show `"saved":true,"email":"sent"`.
 
 How the setup was done, and how to change it:
 
 1. The GitHub repo `Joemobetta/mobetta-sites` holds this site's `main` branch.
 2. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → pick the repo. Framework preset: **None**. Build command: empty. Build output directory: `public`.
-3. **KV:** **Storage & Databases** → **KV** → create the namespace `mobetta-sites-leads`. In the Pages project → **Settings** → **Bindings** → add a **KV namespace** binding named exactly **`LEADS`** for Production.
-4. **Secrets:** Pages project → **Settings** → **Variables and Secrets** → add **`ADMIN_PASSCODE`** as a **Secret** for Production. This is the passcode for `/admin`.
-5. **Email alerts (optional):** if the `joemobetta.com` domain is already onboarded for Cloudflare Email Sending, add **`CF_EMAIL_TOKEN`** as a **Secret** (an API token with `Account → Email Sending → Edit`). Optional variables: `CF_ACCOUNT_ID`, `LEAD_FROM_EMAIL` (default `leads@joemobetta.com`), `LEAD_TO_EMAIL` (default `joseph@joemobetta.com`). Without the token, leads still save and show in `/admin` and the customer still gets the pre-filled email.
-6. Redeploy after adding bindings and secrets.
-7. When Joseph picks the live domain, update the canonical / Open Graph / sitemap URLs (currently `https://mobetta-sites.pages.dev/`) in `public/index.html` and `public/sitemap.xml`, then add the custom domain in Pages.
+3. Supabase project `iiefwegbnvqcerkzciin` → SQL Editor → paste and run `supabase/migrations/20261229_mobetta_site_leads.sql`.
+4. Add `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY` as Secrets under Variables and Secrets → Production (see above).
+5. Redeploy after adding the secrets.
+6. When Joseph picks the live domain, update the canonical / Open Graph / sitemap URLs (currently `https://mobetta-sites.pages.dev/`) in `public/index.html` and `public/sitemap.xml`, then add the custom domain in Pages.
 
 No custom domain is attached. Add one only when Joseph picks the domain, and update the canonical / Open Graph / sitemap URLs first.
 
