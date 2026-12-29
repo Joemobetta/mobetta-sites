@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mobetta Sites Admin</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#06100b">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/site.css?v=3">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=1">
+</head>
+<body class="admin-body">
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="Mobetta Sites home">
+        <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0c1a12" stroke="#c7f85a" stroke-opacity=".4"/>
+          <path fill="#c7f85a" d="M6 24V8h4l6 8 6-8h4v16h-4V15l-6 8-6-8v9z"/>
+        </svg>
+        <span class="brand__text">
+          <strong>Mobetta Sites Admin</strong>
+          <span>Private · Joseph only</span>
+        </span>
+      </a>
+      <div class="header-actions">
+        <a class="btn btn--ghost btn--sm" href="/">View site</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="admin-main wrap">
+    <section class="admin-login" id="loginPanel">
+      <p class="eyebrow eyebrow--peach">Private area</p>
+      <h1>Preview requests</h1>
+      <p class="lead">Enter the admin passcode to read the website requests sent from the Mobetta Sites form.</p>
+      <form class="admin-login__form" id="loginForm" novalidate>
+        <div class="field">
+          <label for="passcode">Admin passcode</label>
+          <input id="passcode" name="passcode" type="password" autocomplete="current-password" required>
+          <p class="field__error" id="loginError"></p>
+        </div>
+        <button class="btn btn--lg" type="submit" id="loginBtn">Unlock</button>
+      </form>
+    </section>
+
+    <section class="admin-panel" id="adminPanel" hidden>
+      <div class="admin-top">
+        <div>
+          <p class="eyebrow">Website preview requests</p>
+          <h1 id="leadCount">Requests</h1>
+        </div>
+        <div class="admin-top__actions">
+          <button class="btn btn--ghost btn--sm" type="button" id="refreshBtn">Refresh</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="lockBtn">Lock</button>
+        </div>
+      </div>
+
+      <div class="form-status form-status--err" id="adminError" role="alert"></div>
+      <div class="admin-empty" id="adminEmpty" hidden>
+        <h2>No requests yet.</h2>
+        <p>New requests from the form on the home page will show up here.</p>
+      </div>
+      <div class="lead-list" id="leadList"></div>
+    </section>
+  </main>
+
+  <script src="/assets/js/admin.js?v=1" defer></script>
+</body>
+</html>

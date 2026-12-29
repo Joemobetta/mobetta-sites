@@ -1,0 +1,108 @@
+/* Mobetta Sites — admin page only */
+
+.admin-body { min-height: 100vh; }
+.admin-main { padding-top: clamp(32px, 5vw, 60px); padding-bottom: 80px; }
+
+.admin-login {
+  max-width: 520px;
+  margin: 4vh auto 0;
+  padding: clamp(24px, 3.4vw, 40px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(170deg, var(--panel-soft), var(--panel));
+}
+.admin-login h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); }
+.admin-login__form { margin-top: 1.5rem; }
+.admin-login__form .btn { width: 100%; }
+
+.admin-panel { max-width: 980px; margin: 0 auto; }
+.admin-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.admin-top h1 { font-size: clamp(1.6rem, 3.6vw, 2.3rem); margin-bottom: 0; }
+.admin-top__actions { display: flex; gap: 0.6rem; }
+
+.admin-empty {
+  padding: 2.4rem 1.5rem;
+  text-align: center;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+.admin-empty h2 { font-size: 1.4rem; }
+
+.lead-list { display: grid; gap: 1rem; }
+
+.lead-card {
+  padding: clamp(18px, 2.4vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(170deg, var(--panel-soft), var(--panel));
+}
+.lead-card.is-done { opacity: 0.68; border-color: var(--line); }
+.lead-card.is-new { border-color: rgba(199, 248, 90, 0.45); }
+
+.lead-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.9rem;
+}
+.lead-card__head h2 { font-size: 1.3rem; margin: 0; letter-spacing: -0.03em; }
+.lead-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.lead-badge {
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.lead-badge--new { background: var(--lime); color: var(--lime-ink); }
+.lead-badge--done { background: rgba(243, 246, 233, 0.1); color: var(--muted); }
+
+.lead-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem 1.4rem;
+  margin: 0 0 1rem;
+}
+.lead-grid div { min-width: 0; }
+.lead-grid dt {
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-bottom: 0.2rem;
+}
+.lead-grid dd { margin: 0; color: var(--ink); font-size: 0.97rem; overflow-wrap: anywhere; }
+.lead-grid dd a { color: var(--lime); }
+.lead-card__wide { grid-column: 1 / -1; }
+
+.lead-card__actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+.btn--danger { background: transparent; border-color: rgba(255, 138, 122, 0.5); color: #ffb0a4; }
+.btn--danger:hover { background: rgba(255, 138, 122, 0.14); border-color: #ff9a8c; color: #ffd4cd; }
+
+@media (max-width: 620px) {
+  .lead-grid { grid-template-columns: 1fr; }
+}
